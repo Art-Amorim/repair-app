@@ -1,0 +1,3 @@
+-r requirements.txt
+tkinterdnd2>=0.4.2
+pyinstaller>=6.0
