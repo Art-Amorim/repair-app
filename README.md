@@ -69,6 +69,12 @@ page:
 - `PDFRepair-macOS-arm64.zip` for Apple Silicon Macs;
 - `PDFRepair-macOS-intel.zip` for Intel Macs.
 
+If a workflow fails during **Set up job** with messages such as “Internal
+server error,” “Service unavailable,” or “Failed to resolve action download
+info,” GitHub failed before the repository code ran. Rerun the workflow first;
+those messages usually indicate a temporary hosted-service problem. Only
+change the project or workflow after a rerun reaches an actual project step.
+
 ## Local desktop app
 
 `pdf_repair_app.py` provides a small window for choosing or dropping a PDF. It
