@@ -12,7 +12,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from repair_pdf import repair
+from repair_pdf import rebuild_word_layer
 
 try:
     from tkinterdnd2 import DND_FILES, TkinterDnD
@@ -131,11 +131,11 @@ class PDFRepairApp:
 
         def worker() -> None:
             try:
-                stats = repair(input_path, output_path)
+                rebuild_word_layer(input_path, output_path)
             except Exception as exc:  # noqa: BLE001 - show friendly GUI error
                 self.results.put(("error", str(exc)))
             else:
-                self.results.put(("success", (output_path, stats)))
+                self.results.put(("success", output_path))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -146,21 +146,15 @@ class PDFRepairApp:
             pass
         else:
             if result == "success":
-                output_path, stats = value
-                self.finished(output_path, stats)
+                self.finished(value)
             else:
                 self.failed(str(value))
         self.root.after(100, self.process_results)
 
-    def finished(self, output_path: Path, stats) -> None:
+    def finished(self, output_path: Path) -> None:
         self.busy = False
         self.last_output = output_path
-        repaired, _skipped, clip_fixes = stats
-        if repaired == 0 and clip_fixes == 0:
-            message = f"Already searchable. Created {output_path.name} as a copy."
-        else:
-            message = f"Done. Created {output_path.name} next to the original PDF."
-        self.status.set(message)
+        self.status.set(f"Done. Created {output_path.name} next to the original PDF.")
         self.open_button.configure(state="normal")
 
     def failed(self, error: str) -> None:

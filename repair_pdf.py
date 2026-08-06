@@ -16,8 +16,10 @@ looks like the known Quartz offset encoding.
 from __future__ import annotations
 
 import argparse
+import io
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
@@ -232,6 +234,109 @@ def repair(
     return repaired, skipped, clip_fixes
 
 
+def _safe_overlay_text(value: str) -> str:
+    """Keep common Latin text searchable with ReportLab's built-in font."""
+
+    replacements = {
+        "\u00a0": " ",
+        "\u2010": "-",
+        "\u2011": "-",
+        "\u2012": "-",
+        "\u2013": "-",
+        "\u2014": "-",
+        "\u2018": "'",
+        "\u2019": "'",
+        "\u201c": '"',
+        "\u201d": '"',
+        "\u2026": "...",
+    }
+    for source, target in replacements.items():
+        value = value.replace(source, target)
+    return value.encode("cp1252", "replace").decode("cp1252")
+
+
+def rebuild_word_layer(
+    input_path: Path,
+    output_path: Path,
+    dpi: int = 300,
+) -> tuple[int, int]:
+    """Create an image-backed PDF with one invisible text object per word.
+
+    This is the compatibility path for Acrobat files whose native text is
+    extractable but selected as one large block. The visible page is rendered
+    to an image, then pdfplumber word boxes are placed as invisible Helvetica
+    text over that image. Applying redactions in Acrobat therefore covers the
+    visible pixels while the hidden word layer remains individually selectable.
+    """
+
+    try:
+        import fitz
+        import pdfplumber
+        from reportlab.pdfgen import canvas
+        from reportlab.lib.utils import ImageReader
+        from reportlab.pdfbase.pdfmetrics import stringWidth
+    except ImportError as exc:
+        raise RuntimeError(
+            "Word-level Acrobat mode needs pdfplumber, PyMuPDF, and reportlab. "
+            "Install requirements-app.txt and try again."
+        ) from exc
+
+    if dpi < 100 or dpi > 600:
+        raise ValueError("dpi must be between 100 and 600")
+
+    with tempfile.TemporaryDirectory(prefix="pdf-repair-") as temp_dir:
+        native_path = Path(temp_dir) / "native-repaired.pdf"
+        repair(input_path, native_path)
+
+        with pdfplumber.open(str(native_path)) as text_doc, fitz.open(str(native_path)) as image_doc:
+            if len(text_doc.pages) != len(image_doc):
+                raise RuntimeError("PDF page count changed while preparing the word layer")
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            first_page = text_doc.pages[0]
+            pdf = canvas.Canvas(str(output_path), pagesize=(first_page.width, first_page.height))
+            total_words = 0
+            scale = dpi / 72.0
+
+            for text_page, image_page in zip(text_doc.pages, image_doc):
+                width, height = text_page.width, text_page.height
+                pdf.setPageSize((width, height))
+                pixmap = image_page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
+                pdf.drawImage(
+                    ImageReader(io.BytesIO(pixmap.tobytes("png"))),
+                    0,
+                    0,
+                    width=width,
+                    height=height,
+                    preserveAspectRatio=False,
+                    mask="auto",
+                )
+
+                for word in text_page.extract_words(keep_blank_chars=False):
+                    text = _safe_overlay_text(word.get("text", ""))
+                    if not text.strip():
+                        continue
+                    x0 = float(word["x0"])
+                    x1 = float(word["x1"])
+                    word_height = max(4.0, float(word["bottom"]) - float(word["top"]))
+                    baseline = height - float(word["bottom"]) + word_height * 0.12
+                    font_size = word_height * 0.86
+                    actual_width = stringWidth(text, "Helvetica", font_size)
+                    text_object = pdf.beginText()
+                    text_object.setTextOrigin(x0, baseline)
+                    text_object.setFont("Helvetica", font_size)
+                    if actual_width > 0:
+                        text_object.setHorizScale(max(10.0, (x1 - x0) / actual_width * 100.0))
+                    text_object.setTextRenderMode(3)
+                    text_object.textOut(text)
+                    pdf.drawText(text_object)
+                    total_words += 1
+
+                pdf.showPage()
+
+            pdf.save()
+            return total_words, len(text_doc.pages)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
@@ -251,12 +356,28 @@ def main() -> int:
         action="store_true",
         help="Preserve the source's clipping rectangle, including its clipped header.",
     )
+    parser.add_argument(
+        "--word-layer",
+        action="store_true",
+        help="Rasterize pages and add one invisible selectable text object per word.",
+    )
+    parser.add_argument(
+        "--dpi",
+        type=int,
+        default=300,
+        help="Raster resolution for --word-layer (default: 300).",
+    )
     args = parser.parse_args()
     output_path = args.output or args.input.with_name(
         f"{args.input.stem}_repaired{args.input.suffix}"
     )
 
     try:
+        if args.word_layer:
+            words, pages = rebuild_word_layer(args.input, output_path, dpi=args.dpi)
+            print(f"wrote {output_path}")
+            print(f"built word-selectable layer: {words} words across {pages} pages")
+            return 0
         repaired, skipped, clip_fixes = repair(
             args.input,
             output_path,

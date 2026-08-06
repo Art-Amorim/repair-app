@@ -73,8 +73,10 @@ page:
 
 `pdf_repair_app.py` provides a small window for choosing or dropping a PDF. It
 creates the repaired file beside the original and does not upload anything.
-The app only repairs the PDF text layer; redactions are still applied in
-Acrobat.
+The app creates an image-backed PDF with one invisible selectable text object
+per word. This is slightly larger than the original but is designed for
+Acrobat's word-level selection and redaction workflow. Redactions are still
+applied in Acrobat.
 
 To run the GUI directly:
 
@@ -85,6 +87,15 @@ python3 pdf_repair_app.py
 
 This source-code command is for development/testing. It is not needed by the
 person using the packaged app.
+
+For command-line word-level output, use:
+
+```bash
+python3 repair_pdf.py input.pdf --word-layer
+```
+
+The optional `--dpi 200` or `--dpi 300` controls the visible page raster
+quality. The default is 300 DPI.
 
 ## Build the Windows app
 
