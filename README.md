@@ -95,7 +95,8 @@ python3 repair_pdf.py input.pdf --word-layer
 ```
 
 The optional `--dpi 200` or `--dpi 300` controls the visible page raster
-quality. The default is 300 DPI.
+quality. The default is 150 DPI, which keeps files substantially smaller
+while remaining suitable for on-screen redaction.
 
 ## Build the Windows app
 
