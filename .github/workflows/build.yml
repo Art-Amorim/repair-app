@@ -111,8 +111,20 @@ jobs:
       - name: Build macOS app
         working-directory: ${{ runner.temp }}/pdf-repair-source
         run: |
-          python3 -m venv .ci-venv
+          python_bin=""
+          for candidate in python3.13 python3.12 python3.11 python3; do
+            if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import tkinter' >/dev/null 2>&1; then
+              python_bin="$(command -v "$candidate")"
+              break
+            fi
+          done
+          if [ -z "$python_bin" ]; then
+            echo "No available macOS Python interpreter can import tkinter."
+            exit 1
+          fi
+          "$python_bin" -m venv .ci-venv
           .ci-venv/bin/python -m pip install -r requirements-app.txt
+          .ci-venv/bin/python -c 'import tkinter, fitz, reportlab'
           .ci-venv/bin/pyinstaller --noconfirm --clean --windowed --name PDFRepair --collect-all tkinterdnd2 pdf_repair_app.py
           ditto -c -k --sequesterRsrc --keepParent dist/PDFRepair.app "dist/${{ matrix.asset }}"
       - name: Upload macOS release asset

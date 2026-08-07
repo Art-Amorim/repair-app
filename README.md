@@ -146,6 +146,15 @@ The recipient should unzip it, then right-click the app, choose **Open**, and
 confirm once in the security dialog. This build targets Apple Silicon Macs;
 an Intel Mac should build its own version with the same script.
 
+The packaged app needs a Python build that includes Tkinter, the graphical
+interface library used by this program. The GitHub build checks for Tkinter
+before packaging the macOS app. If a downloaded app appears briefly and then
+closes, launch its executable from Terminal to see the actual error:
+
+```bash
+/path/to/PDFRepair.app/Contents/MacOS/PDFRepair
+```
+
 ## Windows setup
 
 1. Download Python from [python.org/downloads/windows](https://www.python.org/downloads/windows/).
