@@ -62,6 +62,11 @@ and Apple Silicon macOS. The build artifacts are available from the Actions
 run. When a version tag such as `v0.1.0` is pushed, GitHub also creates a
 release containing the downloadable app files.
 
+The source-code page will still show the Python instructions and will not show
+`dist/` or the generated `.zip` files. Those build outputs are intentionally
+kept out of Git history. End users should use the repository's **Releases**
+page, where they can download the packaged apps without installing Python.
+
 End users can download the appropriate file from the repository's **Releases**
 page:
 
