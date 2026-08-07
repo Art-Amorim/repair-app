@@ -47,8 +47,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$GITHUB_REF_NAME" \
+              --repo "$GITHUB_REPOSITORY" \
               --title "$GITHUB_REF_NAME" \
               --generate-notes
           fi
@@ -83,7 +84,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         working-directory: ${{ runner.temp }}\pdf-repair-source
-        run: gh release upload $env:GITHUB_REF_NAME dist\PDFRepair-Windows.exe --clobber
+        run: gh release upload $env:GITHUB_REF_NAME dist\PDFRepair-Windows.exe --repo $env:GITHUB_REPOSITORY --clobber
 
   macos:
     needs: [test, release]
@@ -119,4 +120,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         working-directory: ${{ runner.temp }}/pdf-repair-source
-        run: gh release upload "$GITHUB_REF_NAME" "dist/${{ matrix.asset }}" --clobber
+        run: gh release upload "$GITHUB_REF_NAME" "dist/${{ matrix.asset }}" --repo "$GITHUB_REPOSITORY" --clobber
